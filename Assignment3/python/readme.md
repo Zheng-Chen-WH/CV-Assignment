@@ -41,9 +41,13 @@ Basic Usage (OpenCV Functions)
 ```
 python python/main.py --data_path data/templeRing
 ```
-Manual Implementation (for Bonus Points)    
+Manual Implementation    
 ```
 python python/main.py --data_path data/templeRing --manual
+```
+Change LLFF downsample factor  
+```
+python python/main.py --data_path data/fern --downsample 8
 ```
 ### Expected Output
 The program will create several directories named after the dataset under an result directory, each containing:
@@ -75,7 +79,7 @@ The program will print:
 + Use sparse matrix to accelerate Bundle Adjustment
 
 ## Result and Bonus
-I achieved 4 functions manually, and carried out ablation studies on templeRing dataset of all 4 functions. The results are as follows.
+I achieved 4 functions manually, and carried out ablation studies on templeRing dataset of all 4 functions. The results are as follows, images are in `result/templeR`.
 ### Manual functions
 + **estimate_essential_matrix_manual** in essential_matrix.py
   + Works poorly, the results are competely different from cv2.findEssentialMat.
@@ -109,13 +113,20 @@ Non-linear optimization are achieved in PnP and triangulation by minimizing repr
 The results of optimization are shown in the Console Output. They seem good although the PnP is wrong from the beginning.
 
 ### Result of llff dataset
-The downsample factor is 4 for `trex` datasets and 8 for `fern` dataset. Results are as follows.    
+The downsample factor is 8 for `trex` datasets and 4 for `fern` dataset. Results are as follows.    
 + As mentioned abouve, I didn't apply manual functions on these two datasets because they're too time-consuming.    
 + The RMSE between prediction and ground truth value are also calculated as requested in the pdf.    
 
 | Dataset | Downsample factor  | No. of registered cameras| No. of 3D points|Shape of points cloud| Rotation RMSE| Translation RMSE|
 | :-----: | :-------:| :-------: | :-------: | :-------: |:-------: |:-------: |
-| `trex` |4|      | ||||
-| `fern` |8|     |||||
+| `trex` |8|    55  |51419 |can roughly recognize the dinosaur's legs, spine, tail and head|2.006362|4.717200|
+| `fern` |4|   20  |18946|can roughly recognize the fern's leaves and stem|2.015287|5.020972|
 
-Due to the time-consuming problem, full results will be later uploaded to my [github](https://github.com/Zheng-Chen-WH/CV-Assignment).
+Due to the time-consuming problem, full results will be later uploaded to my [github](https://github.com/Zheng-Chen-WH/CV-Assignment).   
+
+### Analysis
+The quality of 3D points cloud is much worse than the templeR dataset. The reason is that there're too many edges and corners in the image to precisely match points on the mainbody. As shown in the result, the most recognizable parts are those edges with highest contrast. For example, the edge of leaves, stem of the fern; the edge of basin; the main bones of the dinosaur.
+
+## AI usage
++ Use Claude 4.5 for debugging (mostly useless)
++ Use gemini to deal with camera pose and gt pose alignment problem

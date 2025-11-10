@@ -132,8 +132,12 @@ def load_ground_truth_poses(data_path):
             [0, 0, -1]
         ])
         
-        R = transform @ R_llff
-        t = transform @ t_llff
+        # R = transform @ R_llff
+        # t = transform @ t_llff
+        R = R_llff.copy()
+        R[:, 2] *= -1
+        t = t_llff.copy()
+
         pose = np.hstack([R, t.reshape(3, 1)])
         poses.append(pose)
     
@@ -171,3 +175,58 @@ def compute_rmse(estimated_poses, gt_poses, K):
     translation_rmse = np.sqrt(np.mean(np.array(translation_errors) ** 2))
     
     return rotation_rmse, translation_rmse
+
+def get_camera_center_from_pose(pose):
+    # C = -R' * t
+    rotation = pose[:3, :3]
+    translation = pose[:3, 3]
+    return -rotation.T @ translation
+
+def align_poses(estimated_poses, gt_poses):
+    # 对齐
+    # 获取相机中心
+    est_centers = np.array([get_camera_center_from_pose(p) for p in estimated_poses])
+    gt_centers = np.array([get_camera_center_from_pose(p) for p in gt_poses])
+
+    # 计算中心
+    est_centroid = np.mean(est_centers, axis=0)
+    gt_centroid = np.mean(gt_centers, axis=0)
+    
+    # 计算点云中心
+    est_centered = est_centers - est_centroid
+    gt_centered = gt_centers - gt_centroid
+    
+    # 协方差 H = P_est^T * P_gt
+    H = est_centered.T @ gt_centered
+    
+    # SVD计算最优旋转
+    U, _, Vt = np.linalg.svd(H)
+    R = Vt.T @ U.T
+    if np.linalg.det(R) < 0:
+        Vt[-1, :] *= -1
+        R = Vt.T @ U.T
+        
+    # 计算最优缩放
+    numerator = np.sum([np.dot(gt_c, R @ est_c) for gt_c, est_c in zip(gt_centered, est_centered)])
+    denominator = np.sum([np.dot(est_c, est_c) for est_c in est_centered])
+    s = numerator / denominator
+
+    # 计算最优平移
+    t = gt_centroid - s * (R @ est_centroid)
+    
+    # 应用姿态变换
+    aligned_poses = []
+    for pose in estimated_poses:
+        # 原始位姿的 R_orig, t_orig
+        R_orig = pose[:3, :3]
+        t_orig = pose[:3, 3]
+        R_aligned = R @ R_orig
+        C_orig = -R_orig.T @ t_orig
+        C_aligned = s * (R @ C_orig) + t
+        t_aligned = -R_aligned.T @ C_aligned
+        aligned_pose = np.identity(4)
+        aligned_pose[:3, :3] = R_aligned
+        aligned_pose[:3, 3] = t_aligned
+        aligned_poses.append(aligned_pose)
+        
+    return aligned_poses

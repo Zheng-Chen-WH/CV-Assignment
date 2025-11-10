@@ -13,7 +13,7 @@ from visualization import Visualizer
 from utils import *
 
 class SfMPipeline:
-    def __init__(self, data_path, use_manual=False, downsample=4):
+    def __init__(self, data_path, use_manual=False, downsample=8):
         self.data_path = data_path
         self.use_manual = use_manual
         self.downsample = downsample
@@ -351,9 +351,9 @@ class SfMPipeline:
             matches_3d = np.array(matches_3d)
             # PnP求解相机姿态
             if self.use_manual:
-                R, t, inliers = self.pnp_solver.solve_pnp(matches_3d, matches_2d, self.K)
+                # R, t, inliers = self.pnp_solver.solve_pnp(matches_3d, matches_2d, self.K)
                 # print(f"CV2: R:{R},t:{t}")
-                # R, t, inliers = self.pnp_solver.solve_pnp_manual(matches_3d, matches_2d, self.K, refine=True)
+                R, t, inliers = self.pnp_solver.solve_pnp_manual(matches_3d, matches_2d, self.K, refine=True)
                 # print(f"manual: R:{R},t:{t}")
                 # print("————————————")
             else:
@@ -440,7 +440,7 @@ class SfMPipeline:
         print(f"总照片:{len(self.images)}")
         print(f"注册相机：{n_cameras}")
         print(f"点云数量：{n_points}")
-        output_dir = Path('result') / 'trex'
+        output_dir = Path('result') / 'templeR'
         output_dir.mkdir(exist_ok=True)
 
         # 点云颜色
@@ -456,18 +456,19 @@ class SfMPipeline:
         self.visualizer.visualize_3d_reconstruction(
             self.points_3d,
             self.camera_poses,
-            save_path=str(output_dir/'3d_reconstruction.png'),
+            save_path=str(output_dir/'3d_reconstruction_manual_pnp.png'),
             # save_path=None
         )
         # 相机位姿对比
+        # print(self.gt_poses)
         self.visualizer.plot_camera_trajectory(
             self.camera_poses,
             self.gt_poses,
-            save_path=str(output_dir/'camera_trajectory.png'),
-            # save_path=None
+            # save_path=str(output_dir/'camera_trajectory.png'),
+            save_path=None
         )
-        np.save(str(output_dir/'points_3d.npy'), self.points_3d)
-        np.save(str(output_dir/'camera_poses.npy'), np.array(self.camera_poses, dtype=object))
+        # np.save(str(output_dir/'points_3d.npy'), self.points_3d)
+        # np.save(str(output_dir/'camera_poses.npy'), np.array(self.camera_poses, dtype=object))
 
     def run(self):
         # 选择最佳初始化帧对
@@ -494,11 +495,14 @@ def main():
                        help='Path to dataset directory')
     parser.add_argument('--manual', action='store_true',
                        help='Use manual implementation for bonus points')
+    parser.add_argument('--downsample', type=int, default=4,
+                   help='LLFF dataset downsample factor. Default is 4.')
+    
     
     args = parser.parse_args()
     
     # 创建并运行SfM流程
-    sfm = SfMPipeline(args.data_path, use_manual=args.manual)
+    sfm = SfMPipeline(args.data_path, use_manual=args.manual, downsample=args.downsample)
     sfm.run()
 
 if __name__ == '__main__':
